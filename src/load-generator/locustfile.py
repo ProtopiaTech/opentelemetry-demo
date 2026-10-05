@@ -9,10 +9,19 @@ import random
 import uuid
 import logging
 
+# Pyroscope
+import pyroscope
+if os.environ.get('PYROSCOPE_SERVER_ADDRESS'):
+    pyroscope.configure(
+        application_name=os.environ.get('PYROSCOPE_APPLICATION_NAME', 'load-generator'),
+        server_address=os.environ.get('PYROSCOPE_SERVER_ADDRESS'),
+    )
+
 from locust import HttpUser, task, between
 from locust_plugins.users.playwright import PlaywrightUser, pw, PageWithRetry, event
 
 from opentelemetry import context, baggage, trace
+from pyroscope.otel import PyroscopeSpanProcessor
 from opentelemetry.context import Context
 from opentelemetry.metrics import set_meter_provider
 from opentelemetry.sdk.metrics import MeterProvider
@@ -42,6 +51,7 @@ from playwright.async_api import Route, Request
 tracer_provider = TracerProvider()
 trace.set_tracer_provider(tracer_provider)
 tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(insecure=True)))
+tracer_provider.add_span_processor(PyroscopeSpanProcessor())
 
 # Configure logger provider with the same resource
 logger_provider = LoggerProvider()
@@ -52,12 +62,15 @@ log_exporter = OTLPLogExporter(insecure=True)
 logger_provider.add_log_record_processor(BatchLogRecordProcessor(log_exporter))
 
 # Create logging handler that will include trace context
-handler = LoggingHandler(level=logging.INFO, logger_provider=logger_provider)
+# Log level configurable via LOG_LEVEL env var (default: WARNING to reduce disk I/O)
+log_level_name = os.environ.get('LOG_LEVEL', 'WARNING').upper()
+log_level = getattr(logging, log_level_name, logging.WARNING)
+handler = LoggingHandler(level=log_level, logger_provider=logger_provider)
 
 # Configure root logger
 root_logger = logging.getLogger()
 root_logger.addHandler(handler)
-root_logger.setLevel(logging.INFO)
+root_logger.setLevel(log_level)
 
 # Configure metrics
 metric_exporter = OTLPMetricExporter(insecure=True)

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"io"
 	"log/slog"
 	"net"
@@ -18,6 +19,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/grafana/pyroscope-go"
+	otelpyroscope "github.com/grafana/otel-profiling-go"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/log/global"
 	semconv "go.opentelemetry.io/otel/semconv/v1.24.0"
@@ -95,7 +98,7 @@ func initTracerProvider() *sdktrace.TracerProvider {
 		sdktrace.WithBatcher(exporter),
 		sdktrace.WithResource(initResource()),
 	)
-	otel.SetTracerProvider(tp)
+	otel.SetTracerProvider(otelpyroscope.NewTracerProvider(tp))
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	return tp
 }
@@ -153,6 +156,29 @@ type checkout struct {
 func main() {
 	var port string
 	mustMapEnv(&port, "CHECKOUT_PORT")
+
+	// Initialize Pyroscope profiler
+	if pyroscopeAddr := os.Getenv("PYROSCOPE_SERVER_ADDRESS"); pyroscopeAddr != "" {
+		appName := os.Getenv("PYROSCOPE_APPLICATION_NAME")
+		profiler, err := pyroscope.Start(pyroscope.Config{
+			ApplicationName: appName,
+			ServerAddress:   pyroscopeAddr,
+			ProfileTypes: []pyroscope.ProfileType{
+				pyroscope.ProfileCPU,
+				pyroscope.ProfileAllocObjects,
+				pyroscope.ProfileAllocSpace,
+				pyroscope.ProfileInuseObjects,
+				pyroscope.ProfileInuseSpace,
+				pyroscope.ProfileGoroutines,
+			},
+		})
+		if err != nil {
+			log.Printf("Failed to start Pyroscope profiler: %v", err)
+		} else {
+			log.Printf("Pyroscope profiler started: app=%s, server=%s", appName, pyroscopeAddr)
+			defer profiler.Stop()
+		}
+	}
 
 	tp := initTracerProvider()
 	defer func() {
