@@ -35,14 +35,13 @@ FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine3.22
 WORKDIR /usr/src/app/
 COPY --from=builder /cart/ ./
 
-# COPY Pyroscope.Profiler.Native.so Pyroscope.Profiler.Native.so
-# COPY Pyroscope.Linux.ApiWrapper.x64.so Pyroscope.Linux.ApiWrapper.x64.so
-
 COPY --from=pyroscope/pyroscope-dotnet:0.13.0-musl /Pyroscope.Profiler.Native.so /dotnet/
 COPY --from=pyroscope/pyroscope-dotnet:0.13.0-musl /Pyroscope.Linux.ApiWrapper.x64.so /dotnet/
-
-# COPY --from=pyroscope/pyroscope-dotnet:0.13.0-glibc /Pyroscope.Profiler.Native.so /dotnet/Pyroscope.Profiler.Native.so
-# COPY --from=pyroscope/pyroscope-dotnet:0.13.0-glibc /Pyroscope.Linux.ApiWrapper.x64.so /dotnet/Pyroscope.Linux.ApiWrapper.x64.so
+# The profiler loads from CORECLR_PROFILER_PATH (/dotnet), but the managed Pyroscope API
+# (PyroscopeSpanProcessor, Profiler.Instance) DllImports "Pyroscope.Profiler.Native" from
+# the app directory. A symlink to the same file makes both resolve to one loaded library;
+# without it span profiles (traces to profiles) are never recorded.
+RUN ln -s /dotnet/Pyroscope.Profiler.Native.so /usr/src/app/Pyroscope.Profiler.Native.so
 
 ENV DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
 
