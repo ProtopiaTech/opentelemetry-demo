@@ -18,7 +18,10 @@ COPY --from=builder /reqs /usr/local
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 # Playwright's bundled Node needs libatomic1 to run "playwright install" at all
 # (missing from python:3.12-slim-bookworm; --with-deps installs Chromium's libs only).
-RUN apt-get -qq update     && apt-get install -y --no-install-recommends libatomic1     && rm -rf /var/lib/apt/lists/*     && playwright install --with-deps chromium
+RUN apt-get -qq update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && playwright install --with-deps chromium
 COPY ./src/load-generator/locustfile.py .
 COPY ./src/load-generator/people.json .
 ENTRYPOINT ["locust", "--skip-log-setup"]
