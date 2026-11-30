@@ -3,7 +3,10 @@
 
 import * as S from './PlatformFlag.styled';
 
-const { NEXT_PUBLIC_PLATFORM = 'local' } = typeof window !== 'undefined' ? window.ENV : {};
+// The server reads the same variable that _document writes into window.ENV. Upstream read
+// only window.ENV, so the server rendered 'local' and the browser 'kubernetes': React
+// hydration error #418 (text mismatch) on every page.
+const { NEXT_PUBLIC_PLATFORM = 'local' } = typeof window !== 'undefined' ? window.ENV : process.env;
 
 const platform = NEXT_PUBLIC_PLATFORM;
 
