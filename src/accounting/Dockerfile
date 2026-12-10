@@ -37,5 +37,8 @@ RUN chown app "/app/instrument.sh"
 RUN chown -R app "/dotnet"
 USER app
 ENV OTEL_DOTNET_AUTO_TRACES_ADDITIONAL_SOURCES=Accounting.Consumer
+# The consumer continues the producer's trace itself (Consumer.cs); the Kafka
+# instrumentation would add a receive span that starts a trace of its own.
+ENV OTEL_DOTNET_AUTO_TRACES_KAFKA_INSTRUMENTATION_ENABLED=false
 
 ENTRYPOINT ["./instrument.sh", "dotnet", "Accounting.dll"]
